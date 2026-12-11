@@ -1,0 +1,6 @@
+timestamp_utc: 2026-12-11T15:18:04Z
+command: CONTROLTRACE_SKIP_LIVE_OLLAMA=1 conda run -n controltrace python -m pytest -q
+425 passed, 3 skipped in 50.82s
+command: conda run -n controltrace ruff check src tests scripts
+
+All checks passed!
