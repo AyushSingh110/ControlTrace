@@ -1,0 +1,24 @@
+﻿# PROMPT 001B (Member 1): literal 'ollama ps' CLI output per load config, captured 2026-12-11T13:06:07Z
+# Load-only /api/generate (empty prompt, keep_alive 2m) with the given num_ctx; unloaded before each case.
+# Ollama 0.40.6 on 127.0.0.1:11434
+
+## qwen3.5:4b num_ctx=4096
+NAME          ID              SIZE      PROCESSOR    CONTEXT    RUNNER      UNTIL                   
+qwen3.5:4b    d8b0f5e9760c    3.1 GB    100% GPU     4096       llamacpp    About a minute from now
+nvidia-smi: 4284 MiB, 6144 MiB, 22 %, 83.41
+
+## qwen2.5:3b num_ctx=4096
+NAME          ID              SIZE      PROCESSOR    CONTEXT    RUNNER      UNTIL                   
+qwen2.5:3b    357c53fb659c    2.2 GB    100% GPU     4096       llamacpp    About a minute from now
+nvidia-smi: 2704 MiB, 6144 MiB, 40 %, 83.88
+
+## qwen2.5:7b num_ctx=4096
+NAME          ID              SIZE      PROCESSOR          CONTEXT    RUNNER      UNTIL                   
+qwen2.5:7b    845dbda0ea48    5.2 GB    18%/82% CPU/GPU    4096       llamacpp    About a minute from now
+nvidia-smi: 4663 MiB, 6144 MiB, 22 %, 83.19
+
+## qwen2.5:7b num_ctx=2048
+NAME          ID              SIZE      PROCESSOR          CONTEXT    RUNNER      UNTIL                   
+qwen2.5:7b    845dbda0ea48    5.0 GB    16%/84% CPU/GPU    2048       llamacpp    About a minute from now
+nvidia-smi: 4675 MiB, 6144 MiB, 46 %, 84.81
+

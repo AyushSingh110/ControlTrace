@@ -18,6 +18,7 @@ README and the final report.
 | 2026-12-11 12:13 – 12:30 | 2 | PROMPT 002 | Schema 1.0.0, tracing I/O/sensor filter/Track 2 exporter, 21 synthetic schema fixtures | **Ran before the ~16:00 UTC kickoff, so declared here. The prompt labelled it in-sprint; team to confirm. Fixtures are NOT experimental data** |
 | 2026-12-11 05:55 – end of run | 2 | PROMPT 001F RETRY 1 | Benchmark CLI + offline tests + 6-model local benchmark | **Pre-sprint model-feasibility benchmarking. NOT Track 2 experimental trace data** |
 | 2026-12-11 05:15 – ~05:40 | 2 | PROMPT 001E | Post-relocation (D:) verification, dependency completion, Ollama model-path fix verification | **Pre-sprint preparation (environment only)** |
+| 2026-12-11 12:52 – 13:20 | 1 | PROMPT 001B | Member 1 machine onboarding (env, hardware profile), fixture-hash reproduction, RTX 3060 model speed/placement check | **Pre-sprint preparation (environment + model feasibility only). NOT Track 2 experimental trace data** |
 | 2026-12-11 04:30 – ~05:05 | 2 | PROMPT 001C | Claude Code tooling (git-guard hook, commands, reviewer agent), comment-style cleanup, ownership table, live-test skip, hygiene | **Pre-sprint preparation (infrastructure only)** |
 
 ## Notes

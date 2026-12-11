@@ -1,0 +1,38 @@
+# Member 1 hardware profile, observed (not declared) in PROMPT 001B on 2026-12-11.
+member_id: 1
+observed:
+  os: "Windows 11 Home Single Language 10.0.26300 (64-bit)"
+  cpu: "AMD Ryzen 7 5800H with Radeon Graphics (8 cores / 16 threads)"
+  ram_gb: 15.36
+  gpu: "NVIDIA GeForce RTX 3060 6GB Laptop GPU (+ AMD Radeon iGPU, dropped by Ollama)"
+  vram_gb: 6
+  vram_available_to_ollama_gib: 5.0  # Ollama startup log; desktop apps held 446-650 MiB
+  nvidia_driver: "621.40"
+  driver_reported_cuda_umd: "13.5"   # nvidia-smi header prints "CUDA UMD Version"; hardware.py parser returns null
+  ollama_version: "0.40.6"           # differs from Member 2 (0.40.17)
+  ollama_backend: "CUDA (cuda_v13), compute capability 8.6"
+  storage:
+    layout: "one internal NVMe SSD (512 GB) split into three partitions"
+    system_partition: "nearly full (~2 GB free); nothing project-related is written here"
+    project_partition: "repo, data, results, logs and the Ollama model store (~27 GB free after pulls)"
+    conda_partition: "Conda base and the controltrace env"
+inference_policy:
+  prefer: gpu
+  primary_model: "qwen2.5:3b"     # provisional per configs/ollama.yaml; 100% GPU at ctx 4096
+  num_ctx: 2048                   # matches configs/ollama.yaml; do not diverge per machine without team agreement
+  max_concurrent_requests: 1
+  max_loaded_models: 1
+full_gpu_fit_rtx3060:            # ollama ps PROCESSOR column, PROMPT 001B
+  qwen3.5:4b: {num_ctx_4096: "100% GPU"}
+  qwen2.5:3b: {num_ctx_4096: "100% GPU"}
+  qwen2.5:7b: {num_ctx_4096: "18%/82% CPU/GPU", num_ctx_2048: "16%/84% CPU/GPU"}
+observed_latency_speedcheck:     # n=2 trials x 7 turns per model, temperature 0; see reports/member_1/PROMPT_001B_ONBOARDING.md
+  qwen3.5:4b_ctx4096: {warm_median_step_s: 0.68, gen_tok_per_s: 70.4}
+  qwen2.5:3b_ctx4096: {warm_median_step_s: 0.391, gen_tok_per_s: 88.2}
+  qwen2.5:7b_ctx4096: {warm_median_step_s: 1.289, gen_tok_per_s: 13.5}
+  qwen2.5:7b_ctx2048: {warm_median_step_s: 1.359, gen_tok_per_s: 18.4}
+notes:
+  - "qwen2.5:7b does not fit fully in 6 GB VRAM even at ctx 2048; expect a CPU/GPU split."
+  - "With no model loaded the GPU read 70-81 C and 1-21% utilisation (other apps active); 83-85 C with a model loaded. Thermal state is a timing confounder."
+  - "qwen3.5:4b showed a ~39 s first chat turn after a 53 s load-only call; warm up before timed runs."
+  - "Ollama must be started with the model store on the project partition; the system partition cannot hold models."
