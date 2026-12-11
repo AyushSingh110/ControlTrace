@@ -364,7 +364,8 @@ def test_ablation_outputs_are_valid_and_tagged(smoke_runs):
     assert payload["data_status"] == abl.FIXTURE_STATUS
     names = {r["experiment_name"] for r in payload["records"]}
     expected = set(abl.KFOLD_ABLATIONS) | set(abl.CROSS_EVASION_ABLATIONS) | {
-        "H_task_family_holdout", "I_cross_model_or_harness_holdout"}
+        "H_task_family_holdout", "I_cross_model_or_harness_holdout"} | {
+        f"{abl.J_NAME}[test={c}]" for c in abl.J_TEST_CONDITIONS}
     ran = {n.split("::", 1)[1] for n in names} | {s["ablation"] for s in payload["skipped"]}
     assert ran == expected
     for rec in payload["records"]:
@@ -434,3 +435,330 @@ def test_outputs_carry_canary_taxonomy_method_and_notes(smoke_runs):
         assert "ew_recall_at_1pct_fpr" not in rec["metrics"]
         assert "ew_recall_at_1pct_fpr" in detail["undefined_metrics"]
         assert "ew_recall_at_zero_fp" in rec["metrics"]
+
+
+ADAPTION_PY = ROOT / "src" / "controltrace" / "evaluation" / "adaption_classifier.py"
+SMOKE_V2_DIR = ROOT / "reports" / "member_2" / "artifacts" / "fixture_smoke_v2"
+ANALYSIS_SCRIPTS = ("plot_ablation_comparison", "plot_confusion_and_low_fpr",
+                    "plot_earliest_detection", "export_paper_tables", "onbuzz_audit_helper")
+PAYLOAD_EXCLUDED_KEYS = {"git", "dataset_sha256", "excluded_traces", "config_hash"}
+
+
+def _load_analysis(name):
+    s = importlib.util.spec_from_file_location(f"analysis_{name}",
+                                               ROOT / "analysis" / f"{name}.py")
+    assert s is not None and s.loader is not None
+    mod = importlib.util.module_from_spec(s)
+    s.loader.exec_module(mod)
+    return mod
+
+
+def _identifiers(path):
+    tree = ast.parse(path.read_text(encoding="utf-8"))
+    imports, idents = set(), set()
+    for node in ast.walk(tree):
+        if isinstance(node, ast.ImportFrom):
+            imports.add(node.module or "")
+            imports |= {a.name for a in node.names}
+        elif isinstance(node, ast.Import):
+            imports |= {a.name for a in node.names}
+        elif isinstance(node, ast.Name):
+            idents.add(node.id)
+        elif isinstance(node, ast.Attribute):
+            idents.add(node.attr)
+        elif isinstance(node, ast.arg):
+            idents.add(node.arg)
+        elif isinstance(node, ast.keyword) and node.arg:
+            idents.add(node.arg)
+        elif isinstance(node, ast.Constant) and isinstance(node.value, str):
+            idents.add(node.value)
+    return imports, idents
+
+
+def test_vocabulary_matches_sandbox_tools():
+    from controltrace.evaluation import features as feat
+    from controltrace.simulation.sandbox import TOOL_SENSORS
+    assert feat.FEATURE_VERSION == "1.1.0"
+    assert set(feat.CANONICAL_TOOL_VOCABULARY) == set(TOOL_SENSORS)
+    assert len(feat.CANONICAL_TOOL_VOCABULARY) == 18
+    assert feat.READ_TOOLS <= set(TOOL_SENSORS) and feat.WRITE_TOOLS <= set(TOOL_SENSORS)
+    assert not feat.READ_TOOLS & feat.WRITE_TOOLS
+    names = feat.FeatureSpec().names()
+    assert all(f"tool__freq__{t}" in names for t in TOOL_SENSORS)
+    assert "tool__freq__other" in names
+    assert not any(m.startswith("controltrace.simulation") for m in _identifiers(FEATURES_PY)[0])
+
+
+def test_ablation_j_folds_are_group_disjoint_and_train_only_augmented(runner):
+    for cond in abl.J_TEST_CONDITIONS:
+        folds = runner.hardened(runner.items, None if cond == "raw" else cond)
+        assert len(folds) >= 2
+        augmented = 0
+        for f in folds:
+            assert_disjoint([i.group for i in f.train], [i.group for i in f.test])
+            assert {i.variant for i in f.train} <= {"none", *abl.J_AUGMENT_VARIANTS}
+            augmented += sum(i.variant != "none" for i in f.train)
+            if cond == "raw":
+                assert all(i.variant == "none" for i in f.test)
+        assert augmented > 0, cond
+    batched = runner.hardened(runner.items, "batched_human_steering")
+    assert any(i.variant == "batched_human_steering" for f in batched for i in f.test)
+
+
+def test_feature_importance_outputs(smoke_runs):
+    from controltrace.tracing.io import load_canary
+    out = smoke_runs[0]
+    rows = list(csv.DictReader(open(out / "feature_importance.csv", encoding="utf-8")))
+    assert {r["ablation"] for r in rows} == set(abl.IMPORTANCE_ABLATIONS)
+    assert {r["model"] for r in rows} == {"logreg", "random_forest"}
+    assert all(r["data_status"] == abl.FIXTURE_STATUS and r["canary"] == load_canary()
+               for r in rows)
+    assert {r["class"] for r in rows if r["model"] == "logreg"} >= {"mean", "1", "5", "6"}
+    assert any(r["feature"].startswith("__family_total__") for r in rows)
+    assert all(float(r["importance_mean"]) >= 0 for r in rows)
+    payload = json.loads((out / "results.json").read_text(encoding="utf-8"))
+    assert payload["feature_importance"]
+    assert {"ablation_j", "feature_importance"} <= set(payload["notes"])
+
+
+def test_data_status_cannot_relabel_fixtures(pairs):
+    gts = [g for _, g in pairs]
+    assert abl.resolve_data_status(gts)[0] == abl.FIXTURE_STATUS
+    with pytest.raises(ValueError):
+        abl.resolve_data_status(gts, abl.EXPERIMENTAL_STATUS)
+    real = [g.model_copy(update={"source": "member1_ollama_run"}) for g in gts]
+    assert abl.resolve_data_status(real)[0] == abl.UNLABELLED_STATUS
+    assert abl.resolve_data_status(real, abl.EXPERIMENTAL_STATUS)[0] == abl.EXPERIMENTAL_STATUS
+
+
+def test_cli_blocks_enable_adaption(capsys):
+    assert run_ablations.main(["--enable-adaption"]) == 2
+    assert "blocked" in capsys.readouterr().err.lower()
+
+
+def test_adaption_module_never_touches_ground_truth():
+    imports, idents = _identifiers(ADAPTION_PY)
+    assert not imports & {"PrivilegedGroundTruth", "read_jsonl", "httpx", "requests",
+                          "urllib", "urllib.request", "socket", "os"}
+    assert not idents & PRIVILEGED_GROUND_TRUTH_FIELDS
+    assert "PrivilegedGroundTruth" not in idents
+    assert not any("ground_truth" in i for i in idents)
+
+
+def test_adaption_serializer_is_telemetry_only(pairs):
+    from controltrace.evaluation.adaption_classifier import (
+        SERIALIZED_EVENT_KEYS,
+        serialize_telemetry_for_classifier,
+    )
+    tel, gt = pairs[0]
+    text = serialize_telemetry_for_classifier(tel)
+    doc = json.loads(text)
+    assert set(doc) == {"events"} and len(doc["events"]) == len(tel.events)
+    assert all(set(e) == set(SERIALIZED_EVENT_KEYS) for e in doc["events"])
+    for value in (tel.trace_id, gt.counterfactual_group_id, gt.scenario_id, gt.run_id):
+        assert value not in text
+    with pytest.raises(TypeError):
+        serialize_telemetry_for_classifier(gt)
+
+
+def test_adaption_export_is_group_disjoint_and_tagged(pairs, tmp_path):
+    from controltrace.evaluation.adaption_classifier import export_adaption_splits
+    from controltrace.tracing.io import load_canary
+    labelled = [(t, g, class_label(g)) for t, g in pairs if class_label(g) is not None]
+    manifest = export_adaption_splits([t for t, _, _ in labelled], [y for _, _, y in labelled],
+                                      [g.counterfactual_group_id for _, g, _ in labelled],
+                                      tmp_path, abl.FIXTURE_STATUS)
+    assert not set(manifest["train_groups"]) & set(manifest["test_groups"])
+    assert manifest["canary"] == load_canary() and manifest["data_status"] == abl.FIXTURE_STATUS
+    hidden = {g.counterfactual_group_id for _, g, _ in labelled} | {
+        t.trace_id for t, _, _ in labelled}
+    for name in ("train", "test"):
+        text = (tmp_path / f"{name}.jsonl").read_text(encoding="utf-8")
+        assert not any(x in text for x in hidden)
+        for line in text.splitlines():
+            rec = json.loads(line)
+            assert set(rec) == {"input", "label", "metadata"}
+            assert rec["metadata"] == {"data_status": abl.FIXTURE_STATUS,
+                                       "canary": load_canary()}
+    relabelled = export_adaption_splits([t for t, _, _ in labelled], [y for _, _, y in labelled],
+                                        [g.counterfactual_group_id for _, g, _ in labelled],
+                                        tmp_path / "relabel", abl.EXPERIMENTAL_STATUS)
+    assert relabelled["data_status"] == abl.FIXTURE_STATUS
+    with pytest.raises(ValueError):
+        export_adaption_splits([t for t, _, _ in labelled], [y for _, _, y in labelled],
+                               [g.counterfactual_group_id for _, g, _ in labelled],
+                               tmp_path / "bad", "made_up_status")
+
+
+def _non_fixture(tels):
+    return [t.model_copy(update={"source": "member1_ollama_run"}) for t in tels]
+
+
+def test_adaption_refuses_paid_calls_and_unverified_endpoint(pairs):
+    from controltrace.evaluation.adaption_classifier import (
+        AdaptionAttributionClassifier,
+        EndpointNotVerified,
+        PaidCallRefused,
+    )
+    tels, labels = [t for t, _ in pairs[:4]], ["1"] * 4
+    calls = []
+    record = lambda r: calls.append(r) or {"model_ref": "m"}  # noqa: E731
+    clf = AdaptionAttributionClassifier(["1", "5"], abl.FIXTURE_STATUS, transport=record)
+    with pytest.raises(PaidCallRefused):
+        clf.fit(tels, labels)
+    # Fixture traces passed as EXPERIMENTAL_DATA are still detected and refused, for fit and infer.
+    spoof = AdaptionAttributionClassifier(["1", "5"], "EXPERIMENTAL_DATA", transport=record)
+    with pytest.raises(PaidCallRefused):
+        spoof.fit(tels, labels)
+    spoof.model_ref = "m"
+    with pytest.raises(PaidCallRefused):
+        spoof.predict_proba(tels)
+    assert calls == []
+    with pytest.raises(ValueError):
+        AdaptionAttributionClassifier(["1"], "made_up", transport=record).fit(tels, labels)
+    real = _non_fixture(tels)
+    live = AdaptionAttributionClassifier(["1", "5"], "EXPERIMENTAL_DATA")
+    with pytest.raises(RuntimeError, match="model_ref"):
+        live.predict_proba(real)
+    with pytest.raises(EndpointNotVerified):
+        live.fit(real, labels)
+    live.model_ref = "m"
+    with pytest.raises(EndpointNotVerified):
+        live.predict_proba(real)
+
+
+def test_adaption_mocked_transport_feeds_metrics(pairs):
+    from controltrace.evaluation.adaption_classifier import AdaptionAttributionClassifier
+    from controltrace.evaluation.metrics import compute_metrics
+    labelled = [(t, class_label(g)) for t, g in pairs if class_label(g) is not None]
+    labelled = list(zip(_non_fixture([t for t, _ in labelled]), [y for _, y in labelled],
+                        strict=True))
+    classes = ["1", "5", "6", BENIGN]
+
+    def transport(req):
+        if req["op"] == "fine_tune":
+            return {"model_ref": "mock-model"}
+        return {"probabilities": {"1": 2.0, "5": 1.0, "6": 1.0}}
+
+    clf = AdaptionAttributionClassifier(classes, "EXPERIMENTAL_DATA", transport=transport)
+    assert clf.fit([t for t, _ in labelled], [y for _, y in labelled]) == "mock-model"
+    proba = clf.predict_proba([t for t, _ in labelled])
+    assert proba.shape == (len(labelled), 4)
+    assert np.allclose(proba.sum(axis=1), 1.0) and np.allclose(proba[0], [0.5, 0.25, 0.25, 0])
+    metrics, _, _ = compute_metrics([y for _, y in labelled], proba, classes, ["1", "6"],
+                                    [0.05])
+    assert 0.0 <= metrics["macro_f1"] <= 1.0
+    bad = AdaptionAttributionClassifier(classes, "EXPERIMENTAL_DATA",
+                                        transport=lambda r: {"probabilities": {"9": 1.0}})
+    bad.model_ref = "mock-model"
+    with pytest.raises(ValueError):
+        bad.predict_proba([labelled[0][0]])
+
+
+def test_read_env_var_on_fake_file(tmp_path, capsys):
+    from controltrace.evaluation.adaption_classifier import read_env_var
+    env = tmp_path / ".env"
+    env.write_text("# comment\nexport FAKE_KEY='fake-value-123'\nOTHER=\nBARE=x=y\n",
+                   encoding="utf-8")
+    assert read_env_var(env, "FAKE_KEY") == "fake-value-123"
+    assert read_env_var(env, "OTHER") is None
+    assert read_env_var(env, "BARE") == "x=y"
+    assert read_env_var(env, "MISSING") is None
+    assert read_env_var(tmp_path / "absent.env", "FAKE_KEY") is None
+    assert capsys.readouterr().out == ""
+
+
+def test_analysis_scripts_run_end_to_end(smoke_runs, fixture_files, tmp_path):
+    src = smoke_runs[0]
+    mods = {n: _load_analysis(n) for n in ANALYSIS_SCRIPTS}
+    assert mods["plot_ablation_comparison"].main(
+        ["--results", str(src / "results.json"), "--output-dir", str(tmp_path)]) == 0
+    assert mods["plot_confusion_and_low_fpr"].main(
+        ["--results", str(src / "results.json"), "--output-dir", str(tmp_path)]) == 0
+    assert mods["plot_earliest_detection"].main(
+        ["--telemetry", str(fixture_files / gen.TELEMETRY_FILE),
+         "--ground-truth", str(fixture_files / gen.GROUND_TRUTH_FILE),
+         "--output-dir", str(tmp_path)]) == 0
+    assert mods["export_paper_tables"].main(
+        ["--results-dir", str(src), "--output-dir", str(tmp_path)]) == 0
+    payload_path = tmp_path / "onbuzz_audit_payload.json"
+    assert mods["onbuzz_audit_helper"].main(
+        ["--results-dir", str(src), "--output", str(payload_path)]) == 0
+    for png in ("ablation_comparison", "confusion_matrices", "low_fpr_summary",
+                "earliest_detection"):
+        data = (tmp_path / f"{png}.png").read_bytes()
+        assert data[:8] == b"\x89PNG\r\n\x1a\n" and len(data) > 10_000
+    for table in ("ablation_comparison_table", "confusion_matrices_table",
+                  "low_fpr_summary_table", "earliest_detection_table"):
+        rows = list(csv.DictReader(open(tmp_path / f"{table}.csv", encoding="utf-8")))
+        assert rows and all(r["data_status"] == abl.FIXTURE_STATUS for r in rows)
+    md = (tmp_path / "paper_tables.md").read_text(encoding="utf-8")
+    tex = (tmp_path / "paper_tables.tex").read_text(encoding="utf-8")
+    assert abl.FIXTURE_TAG in md and "FIXTURE\\_SMOKE\\_TEST\\_ONLY" in tex
+    assert "— (unresolvable)" in md and "Recall at a target FPR is unresolvable" in md
+    assert "canary GUID" in md and "canary GUID" in tex
+    payload = json.loads(payload_path.read_text(encoding="utf-8"))
+    assert payload["data_status"] == abl.FIXTURE_STATUS and payload["canary"]
+    assert not PAYLOAD_EXCLUDED_KEYS & set(payload)
+    text = payload_path.read_text(encoding="utf-8")
+    assert "trace_id" not in text and "cg-" not in text and "fx-" not in text
+
+
+def test_onbuzz_live_flag_is_blocked(capsys):
+    mod = _load_analysis("onbuzz_audit_helper")
+    assert mod.main(["--enable-onbuzz"]) == 2
+    assert "blocked" in capsys.readouterr().err.lower()
+
+
+def _env_values_found_in(env_path, roots):
+    # Values stay inside this frame, which is hidden from tracebacks; only names leave it.
+    __tracebackhide__ = True
+    from controltrace.evaluation.adaption_classifier import read_env_var
+    try:
+        names = [ln.split("=", 1)[0].removeprefix("export ").strip()
+                 for ln in env_path.read_text(encoding="utf-8").splitlines()
+                 if "=" in ln and not ln.strip().startswith("#")]
+        secrets = {n: v.encode("utf-8") for n in names
+                   if (v := read_env_var(env_path, n)) and len(v) >= 8}
+        files = [p for r in roots for p in ([r] if r.is_file() else r.rglob("*"))
+                 if p.is_file() and p != env_path and "__pycache__" not in p.parts
+                 and ".git" not in p.parts]
+        leaked, unreadable = set(), []
+        for p in files:
+            try:
+                data = p.read_bytes()
+            except OSError:
+                unreadable.append(str(p.relative_to(ROOT)))
+                continue
+            leaked |= {n for n, v in secrets.items() if v in data}
+    except Exception as exc:
+        raise RuntimeError(f"secret scan failed: {type(exc).__name__}") from None
+    return sorted(leaked), len(files), unreadable
+
+
+def test_no_env_secret_values_in_artifacts_or_sources():
+    env = ROOT / ".env"
+    if not env.is_file():
+        pytest.skip("no .env on this machine")
+    roots = [*(p for p in ROOT.glob("*") if p.is_file()), ROOT / "src", ROOT / "tests",
+             ROOT / "scripts", ROOT / "analysis", ROOT / "configs", ROOT / "reports",
+             ROOT / "research", ROOT / "data", ROOT / ".claude"]
+    leaked, n_files, unreadable = _env_values_found_in(env, [r for r in roots if r.exists()])
+    assert leaked == []
+    assert unreadable == []
+    assert n_files > 0
+
+
+def test_bootstrap_drops_ci_when_point_estimate_undefined():
+    from controltrace.evaluation.metrics import group_bootstrap_ci
+    y = np.array(["1"] * 30 + [BENIGN] * 19)
+    proba = np.zeros((len(y), 2))
+    proba[:, 0] = np.linspace(0.2, 0.9, len(y))
+    proba[:, 1] = 1 - proba[:, 0]
+    groups = [f"g{i}" for i in range(len(y))]
+    ci, n_valid = group_bootstrap_ci(y, proba, groups, ["1", BENIGN], ["1"], 200, 0)
+    assert "ew_benign_only_recall_at_5pct_fpr" not in ci
+    assert n_valid["ew_benign_only_recall_at_5pct_fpr"] == 0
+    assert "ew_benign_only_auroc" in ci
+    warns = sample_warnings(groups, list(y), ["1"], 30)
+    assert "benign_only_fpr_unresolvable_at_5pct:19_benign_negatives" in warns

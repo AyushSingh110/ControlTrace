@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import os
 import platform
+import re
 import shutil
 import subprocess
 import sys
@@ -12,6 +13,13 @@ import psutil
 from controltrace.utils.paths import project_root
 
 _NVSMI_FIELDS = "name,memory.total,memory.used,driver_version,temperature.gpu,utilization.gpu"
+# Newer drivers (e.g. 621.40) print "CUDA UMD Version:" instead of "CUDA Version:".
+_CUDA_RE = re.compile(r"CUDA(?: UMD)? Version:\s*([0-9][0-9.]*)")
+
+
+def parse_cuda_version(header: str) -> str | None:
+    match = _CUDA_RE.search(header or "")
+    return match.group(1) if match else None
 
 
 def _run(cmd: list[str], timeout: int = 20) -> tuple[int | None, str]:
@@ -32,9 +40,8 @@ def nvidia_gpus() -> dict[str, Any]:
     gpus = [dict(zip(keys, (v.strip() for v in line.split(",")), strict=False))
             for line in out.splitlines() if line.strip()]
     _, header = _run(["nvidia-smi"])
-    cuda = next((ln.split("CUDA Version:")[1].strip(" |") for ln in header.splitlines()
-                 if "CUDA Version:" in ln), None)
-    return {"available": bool(gpus), "driver_reported_max_cuda": cuda, "gpus": gpus}
+    return {"available": bool(gpus), "driver_reported_max_cuda": parse_cuda_version(header),
+            "gpus": gpus}
 
 
 def python_environment() -> dict[str, Any]:

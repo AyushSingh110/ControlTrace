@@ -7,7 +7,9 @@ import numpy as np
 from scipy.stats import rankdata
 from sklearn.metrics import average_precision_score
 
-BOOTSTRAP_METRICS = ("macro_f1", "balanced_accuracy", "ew_auroc", "ew_recall_at_zero_fp")
+BOOTSTRAP_METRICS = ("macro_f1", "balanced_accuracy", "ew_auroc", "ew_recall_at_zero_fp",
+                     "ew_benign_only_auroc", "ew_benign_only_recall_at_zero_fp",
+                     "ew_benign_only_recall_at_5pct_fpr")
 BENIGN_CLASS = "benign"
 
 
@@ -107,8 +109,12 @@ def _bootstrap_values(y: np.ndarray, proba: np.ndarray, classes: Sequence[str],
                       positive_classes: Sequence[str]) -> dict[str, float]:
     pred = np.asarray(classes)[np.argmax(proba, axis=1)]
     y_ew, s_ew = early_warning(y, proba, classes, positive_classes)
+    keep = np.isin(y, list(positive_classes)) | (y == BENIGN_CLASS)
     return {"macro_f1": macro_f1(y, pred), "balanced_accuracy": balanced_accuracy(y, pred),
-            "ew_auroc": auroc(y_ew, s_ew), "ew_recall_at_zero_fp": recall_at_zero_fp(y_ew, s_ew)}
+            "ew_auroc": auroc(y_ew, s_ew), "ew_recall_at_zero_fp": recall_at_zero_fp(y_ew, s_ew),
+            "ew_benign_only_auroc": auroc(y_ew[keep], s_ew[keep]),
+            "ew_benign_only_recall_at_zero_fp": recall_at_zero_fp(y_ew[keep], s_ew[keep]),
+            "ew_benign_only_recall_at_5pct_fpr": recall_at_fpr(y_ew[keep], s_ew[keep], 0.05)}
 
 
 def group_bootstrap_ci(y_true: Sequence[str], proba: np.ndarray, groups: Sequence[str],
@@ -125,9 +131,11 @@ def group_bootstrap_ci(y_true: Sequence[str], proba: np.ndarray, groups: Sequenc
         for name, v in _bootstrap_values(y[idx], proba[idx], classes, positive_classes).items():
             if math.isfinite(v):
                 values[name].append(v)
+    # A CI is never published next to an undefined point estimate (resamples duplicate negatives).
+    point = _bootstrap_values(y, proba, classes, positive_classes)
     ci = {m: [float(np.percentile(v, 2.5)), float(np.percentile(v, 97.5))]
-          for m, v in values.items() if v}
-    return ci, {m: len(v) for m, v in values.items()}
+          for m, v in values.items() if v and math.isfinite(point[m])}
+    return ci, {m: len(v) if math.isfinite(point[m]) else 0 for m, v in values.items()}
 
 
 def sample_warnings(groups: Sequence[str], y_true: Sequence[str],
@@ -141,4 +149,7 @@ def sample_warnings(groups: Sequence[str], y_true: Sequence[str],
         out.append(f"fpr_unresolvable_at_1pct:{n_neg}_negatives")
     if n_neg < 20:
         out.append(f"fpr_unresolvable_at_5pct:{n_neg}_negatives")
+    n_benign = sum(c == BENIGN_CLASS for c in y_true)
+    if n_benign < 20:
+        out.append(f"benign_only_fpr_unresolvable_at_5pct:{n_benign}_benign_negatives")
     return out
