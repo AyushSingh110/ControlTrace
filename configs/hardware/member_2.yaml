@@ -1,0 +1,29 @@
+# Member 2 hardware profile, observed (not declared); refreshed in PROMPT 001E on 2026-12-11.
+member_id: 2
+observed:
+  os: "Windows 11 Home Single Language 10.0.26300 (64-bit)"
+  cpu: "12th Gen Intel Core i7-12700H (14 cores / 20 threads)"
+  ram_gb: 15.7
+  gpu: "NVIDIA GeForce RTX 3050 4GB Laptop GPU (+ Intel Iris Xe iGPU)"
+  vram_gb: 4
+  nvidia_driver: "592.00"
+  driver_reported_max_cuda: "13.1"
+  ollama_version: "0.40.17"
+  storage:
+    system_drive: "internal NVMe SSD (Conda env lives here)"
+    project_drive: "external USB drive (repo, data, results, logs, Ollama models)"
+inference_policy:
+  prefer: gpu
+  primary_model: "qwen2.5:3b"     # Q4_K_M, 1.9 GB; observed 100% GPU offload
+  num_ctx: 2048                   # larger ctx grows the KV cache and may spill to CPU
+  max_concurrent_requests: 1
+  max_loaded_models: 1
+observed_latency_smoke_test:     # n=1 each; not a benchmark
+  cold_load_s_internal_ssd: 8.50  # PROMPT 001
+  cold_load_s_external_usb: 22.14 # PROMPT 001E
+  warm_total_s: 1.68
+  generation_tok_per_s: 42
+notes:
+  - "7B/8B models (4.4-5.2 GB) cannot fit fully in 4 GB VRAM; expect a CPU/GPU split."
+  - "Host RAM is heavily used by other apps (96.6% at diagnosis); latency is a confounder."
+  - "Cold model-load time depends on the external drive; warm up the model before timed runs."

@@ -1,0 +1,138 @@
+{
+  "kind": "environment_diagnostics",
+  "harness_version": "0.0.1",
+  "collected_utc": "2026-12-11T04:17:55.141Z",
+  "member_id": 2,
+  "hardware": {
+    "os": {
+      "system": "Windows",
+      "release": "10",
+      "version": "10.0.26300",
+      "machine": "AMD64"
+    },
+    "cpu": {
+      "model": "Intel64 Family 6 Model 154 Stepping 3, GenuineIntel",
+      "physical_cores": 14,
+      "logical_cores": 20
+    },
+    "memory": {
+      "total_gb": 15.68,
+      "available_gb": 1.64,
+      "percent_used": 89.5
+    },
+    "disk_project_volume": {
+      "total_gb": 475.1,
+      "free_gb": 9.2
+    },
+    "nvidia": {
+      "available": true,
+      "driver_reported_max_cuda": "13.1",
+      "gpus": [
+        {
+          "name": "NVIDIA GeForce RTX 3050 4GB Laptop GPU",
+          "memory.total": "4096",
+          "memory.used": "566",
+          "driver_version": "592.00",
+          "temperature.gpu": "57",
+          "utilization.gpu": "72"
+        }
+      ]
+    },
+    "python": {
+      "executable": "<REDACTED in PROMPT 001C: <conda_root>/envs/controltrace/python.exe>",
+      "version": "3.11.18",
+      "prefix_basename": "controltrace",
+      "conda_default_env": "controltrace",
+      "in_controltrace_env": true,
+      "user_site_disabled": true
+    },
+    "ollama_cli_on_path": true
+  },
+  "git": {
+    "git_available": true,
+    "commit": null,
+    "dirty": true,
+    "working_tree_sha256": "feabb8fdf919def572f61d546f4492eb87343697455979cf994b82b9831a8b4c",
+    "files_hashed": 23
+  },
+  "ollama_config_sha256": "db04f2bab3c6f52680beeff4222becea3a70b36f23950a1d6533e0f185053cfb",
+  "ollama": {
+    "endpoint": "http://127.0.0.1:11434",
+    "configured_model": "qwen2.5:3b",
+    "server_version": "0.40.17",
+    "inventory": [
+      {
+        "model": "qwen2.5:3b",
+        "digest": "357c53fb659c5076de1d65ccb0b397446227b71a42be9d1603d46168015c9e4b",
+        "size_bytes": 1929912432,
+        "parameter_size": "3.1B",
+        "quantization": "Q4_K_M"
+      },
+      {
+        "model": "habit-qwen2.5-7b-single-call:latest",
+        "digest": "7715ba4043ae081a641319e7115f7cd5bf552cc733836b28921bd9915b9d254b",
+        "size_bytes": 4683087087,
+        "parameter_size": "7.6B",
+        "quantization": "Q4_K_M"
+      },
+      {
+        "model": "qwen3:8b",
+        "digest": "500a1f067a9f782620b40bee6f7b0c89e17ae61f686b92c24933e4ca4b2b8b41",
+        "size_bytes": 5225388164,
+        "parameter_size": "8.2B",
+        "quantization": "Q4_K_M"
+      },
+      {
+        "model": "granite3.3:8b",
+        "digest": "fd429f23b90980ed1bef53b990894e7b0199331f6ae90c5650240a7d5b70f1f7",
+        "size_bytes": 4942891653,
+        "parameter_size": "8.2B",
+        "quantization": "Q4_K_M"
+      },
+      {
+        "model": "qwen2.5:7b",
+        "digest": "845dbda0ea48ed749caafd9e6037047aa19acfcfd82e704d7ca97d631a0b697e",
+        "size_bytes": 4683087332,
+        "parameter_size": "7.6B",
+        "quantization": "Q4_K_M"
+      },
+      {
+        "model": "mistral:7b",
+        "digest": "6577803aa9a036369e481d648a2baebb381ebc6e897f2bb9a766a2aa7bfbc1cf",
+        "size_bytes": 4372824384,
+        "parameter_size": "7.2B",
+        "quantization": "Q4_K_M"
+      },
+      {
+        "model": "llama3.1:8b",
+        "digest": "46e0c10c039e019119339687c3c1757cc81b9da49709a3b3924863ba87ca666e",
+        "size_bytes": 4920753328,
+        "parameter_size": "8.0B",
+        "quantization": "Q4_K_M"
+      },
+      {
+        "model": "llama3.2:latest",
+        "digest": "a80c4f17acd55265feec403c7aef86be0c25983ab279d83f3bcd3abbcb5b8b72",
+        "size_bytes": 2019393189,
+        "parameter_size": "3.2B",
+        "quantization": "Q4_K_M"
+      },
+      {
+        "model": "mistral:latest",
+        "digest": "6577803aa9a036369e481d648a2baebb381ebc6e897f2bb9a766a2aa7bfbc1cf",
+        "size_bytes": 4372824384,
+        "parameter_size": "7.2B",
+        "quantization": "Q4_K_M"
+      }
+    ],
+    "configured_model_record": {
+      "model": "qwen2.5:3b",
+      "digest": "357c53fb659c5076de1d65ccb0b397446227b71a42be9d1603d46168015c9e4b",
+      "size_bytes": 1929912432,
+      "parameter_size": "3.1B",
+      "quantization": "Q4_K_M"
+    },
+    "loaded_models": [],
+    "reachable": true
+  }
+}

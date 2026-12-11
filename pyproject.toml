@@ -1,0 +1,30 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "controltrace"
+version = "0.0.1"
+description = "ControlTrace: counterfactual actor-control traces for AI agent attribution and early-warning evaluation (research code)."
+requires-python = ">=3.11,<3.12"
+# Runtime deps are managed by environment.yml (Conda env `controltrace`).
+# Install the package itself with: conda run -n controltrace python -m pip install -e . --no-deps
+dependencies = []
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra --strict-markers"
+markers = [
+    "live_ollama: needs local Ollama at 127.0.0.1:11434; auto-skipped if unreachable or CONTROLTRACE_SKIP_LIVE_OLLAMA=1",
+]
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+src = ["src", "tests", "scripts"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP"]

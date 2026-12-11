@@ -1,0 +1,16 @@
+{
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash|PowerShell",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "if command -v python >/dev/null 2>&1; then python \"$CLAUDE_PROJECT_DIR/scripts/git_guard_hook.py\"; else python3 \"$CLAUDE_PROJECT_DIR/scripts/git_guard_hook.py\"; fi",
+            "timeout": 15
+          }
+        ]
+      }
+    ]
+  }
+}

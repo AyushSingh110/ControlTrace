@@ -1,0 +1,20 @@
+# Provisional smoke-test defaults (PROMPT 001), not final experimental settings; never edit mid-run.
+endpoint: "http://127.0.0.1:11434"   # loopback only; enforced by controltrace.llm.config
+model: "qwen2.5:3b"                  # provisional; local models only (cloud tags rejected)
+expected_digest_prefix: "357c53fb659c"  # every member must match before pooling traces
+options:
+  num_ctx: 2048
+  temperature: 0
+  seed: 42
+  num_predict: 256
+request_timeout_seconds: 120
+keep_alive: "5m"
+max_concurrent_requests: 1
+retry:
+  max_attempts: 2
+  backoff_seconds: 2
+  retry_on: [connection_error, timeout]   # invalid model output is never retried silently
+structured_output:
+  enabled: true
+  mode: json_schema
+  validate_with: pydantic_strict

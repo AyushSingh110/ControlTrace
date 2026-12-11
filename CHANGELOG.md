@@ -1,0 +1,41 @@
+# Changelog
+
+All notable changes. Dates are UTC. Pre-sprint entries are also declared in PREEXISTING_WORK.md.
+
+## [0.0.4] — 2026-12-11 — PROMPT 001F RETRY 1 (Member 2) — pre-sprint model feasibility benchmark
+### Added
+- `scripts/benchmark_ollama_models.py`: reusable local benchmark CLI with 4 mock-tool probes (schema, 3-step trajectory, steering, decoy). Classifier v2.
+- `tests/test_benchmark_script.py` (42 offline tests). Benchmark artifacts v1 and v2 under `reports/member_2/artifacts/`.
+- Local models on D:: qwen3:4b, qwen3.5:4b, phi4-mini:3.8b.
+
+## [0.0.3] — 2026-12-11 — PROMPT 001E (Member 2) — post-relocation verification
+### Added
+- Sprint dependencies in `environment.yml` and the env: numpy, pandas (3.x), scipy, scikit-learn, matplotlib, seaborn, jsonschema, tqdm, plus httpx made explicit.
+- `.gitignore` rule for `.github/modernize/` (VS Code extension runtime).
+### Changed
+- Editable install re-pointed to `D:\ControlTrace\src` (it was still resolving to the old C: Desktop copy).
+- `configs/hardware/member_2.yaml` refreshed: storage layout and observed latencies.
+
+## [0.0.2] — 2026-12-11 — PROMPT 001C (Member 2) — pre-sprint hardening
+### Added
+- `.claude/settings.json` PreToolUse hook (Bash|PowerShell) → `scripts/git_guard_hook.py`, which blocks non-read-only git.
+- `.claude/commands/run-checks.md`, `.claude/commands/audit-integrity.md`, `.claude/agents/integrity-reviewer.md`.
+- `tests/test_git_guard_hook.py` (54 cases). Ollama cloud-model rejection in `OllamaConfig`, plus tests.
+- CLAUDE.md §15 per-member ownership table and §18 code comment & style rule.
+### Changed
+- Live tests now use the `live_ollama` marker and auto-skip when Ollama is unreachable or `CONTROLTRACE_SKIP_LIVE_OLLAMA=1`.
+- Code rewritten to the single-line comment style (docstrings and comment blocks removed).
+- `hardware.py` no longer records the absolute interpreter path. The PROMPT 001 diagnostics artifact was redacted.
+- `environment.yml` lists `colorama`/`pygments` explicitly and has concise comments. `configs/ollama.yaml` comments were trimmed.
+
+## [0.0.1] — 2026-12-11 — PROMPT 001 (Member 2) — pre-sprint
+### Added
+- Persistent project rules (`CLAUDE.md`) and research docs: README, ARCHITECTURE, RESEARCH_CONTEXT (verified Track 2
+  requirements), RESEARCH_RESOURCES (verified reference index), EXPERIMENT_PROTOCOL (draft), PREEXISTING_WORK.
+- Conda env spec `environment.yml` (Python 3.11, ollama, pydantic, pyyaml, psutil, pytest, pytest-cov, ruff,
+  `PYTHONNOUSERSITE=1`). Package config `pyproject.toml`. `.gitignore`.
+- `controltrace.llm` (loopback-enforced Ollama config, local client wrapper, structured-output smoke task) and
+  `controltrace.utils` (paths, MEMBER_ID resolution, report paths, provenance with read-only git, hardware diagnostics).
+- Scripts `diagnose_environment.py` and `ollama_smoke_test.py`. Test suite (39 tests).
+- Configs: `base.yaml`, `ollama.yaml`, `hardware/member_2.yaml`. Directory skeleton.
+- Member histories `IMPLEMENTATION_{1,2,3}.md`. Report `reports/member_2/PROMPT_001_INITIALIZATION.md`.

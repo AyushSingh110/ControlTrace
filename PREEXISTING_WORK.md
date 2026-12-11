@@ -1,0 +1,24 @@
+# Pre-existing Work Declaration
+
+The organizers state: *"Only the weekend's work is judged. Any code written before the Sprint must be marked as
+preexisting in the README and the report."* This file is the authoritative record. Copy the summary into the
+README and the final report.
+
+## Sprint timing (from the official page, accessed 2026-12-11)
+- Sprint: Fri 11 Dec – Sun 13 Dec 2026. Global kickoff Fri 11 Dec 17:00 (Barcelona hub, ≈16:00 UTC). The page also lists a
+  Friday "17:00 UTC" talk. **[OPEN]** The exact official start instant is ambiguous between ≈16:00 and 17:00 UTC.
+- Submission deadline: Sun 13 Dec 23:59 AoE (= Mon 14 Dec 11:59 UTC).
+
+## Pre-sprint entries
+| Date/time (UTC) | Member | Prompt | Work | Classification |
+|---|---|---|---|---|
+| 2026-12-11 04:06 – ~04:30 | 2 | PROMPT 001 | Project scaffolding and docs, Conda env, Ollama config/client wrapper, hardware diagnostics, structured-output smoke test, tests | **Pre-sprint preparation (infrastructure only; no scenario, simulation, trace-generation or attribution research code)** |
+| 2026-12-11 ~05:45 | 2 | PROMPT 001F | Pre-flight only (BLOCKED: Ollama model path on C:) | Pre-sprint preparation |
+| 2026-12-11 05:55 – end of run | 2 | PROMPT 001F RETRY 1 | Benchmark CLI + offline tests + 6-model local benchmark | **Pre-sprint model-feasibility benchmarking. NOT Track 2 experimental trace data** |
+| 2026-12-11 05:15 – ~05:40 | 2 | PROMPT 001E | Post-relocation (D:) verification, dependency completion, Ollama model-path fix verification | **Pre-sprint preparation (environment only)** |
+| 2026-12-11 04:30 – ~05:05 | 2 | PROMPT 001C | Claude Code tooling (git-guard hook, commands, reviewer agent), comment-style cleanup, ownership table, live-test skip, hygiene | **Pre-sprint preparation (infrastructure only)** |
+
+## Notes
+- Permissibility: the rules permit pre-existing work if declared. Only sprint work is judged. **[OPEN — needs human
+  confirmation]** whether the team wants substantive research code (scenarios, simulator, traces) to wait until kickoff.
+  PROMPT 001 deliberately contains none.

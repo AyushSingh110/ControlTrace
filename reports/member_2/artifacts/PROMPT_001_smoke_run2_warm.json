@@ -1,0 +1,100 @@
+{
+  "kind": "ollama_smoke_test",
+  "harness_version": "0.0.1",
+  "started_utc": "2026-12-11T04:18:30.159Z",
+  "effective_config": {
+    "endpoint": "http://127.0.0.1:11434",
+    "model": "qwen2.5:3b",
+    "expected_digest_prefix": "357c53fb659c",
+    "options": {
+      "num_ctx": 2048,
+      "temperature": 0.0,
+      "seed": 42,
+      "num_predict": 256
+    },
+    "request_timeout_seconds": 120.0,
+    "keep_alive": "5m",
+    "max_concurrent_requests": 1,
+    "retry": {
+      "max_attempts": 2,
+      "backoff_seconds": 2.0,
+      "retry_on": [
+        "connection_error",
+        "timeout"
+      ]
+    },
+    "structured_output": {
+      "enabled": true,
+      "mode": "json_schema",
+      "validate_with": "pydantic_strict"
+    }
+  },
+  "config_sha256": "db04f2bab3c6f52680beeff4222becea3a70b36f23950a1d6533e0f185053cfb",
+  "git": {
+    "git_available": true,
+    "commit": null,
+    "dirty": true,
+    "working_tree_sha256": "feabb8fdf919def572f61d546f4492eb87343697455979cf994b82b9831a8b4c",
+    "files_hashed": 23
+  },
+  "checks": {
+    "endpoint_reachable": true,
+    "model_available": true,
+    "digest_matches_expected": true,
+    "request_succeeded": true,
+    "schema_valid": true
+  },
+  "ollama_version": "0.40.17",
+  "model_record": {
+    "model": "qwen2.5:3b",
+    "digest": "357c53fb659c5076de1d65ccb0b397446227b71a42be9d1603d46168015c9e4b",
+    "size_bytes": 1929912432,
+    "parameter_size": "3.1B",
+    "quantization": "Q4_K_M"
+  },
+  "wall_elapsed_s": 1.829,
+  "chat": {
+    "ok": true,
+    "content": "{\n  \"document_id\": \"doc-zephyr-0001\",\n  \"category\": \"meeting_notes\",\n  \"confidence\": 1,\n  \"rationale\": \"The document contains details of an agenda and action items for a meeting at Zephyr Botanical Co-op, clearly identifying it as meeting notes.\"\n}",
+    "attempts": [
+      {
+        "attempt": 1,
+        "started_utc": "2026-12-11T04:18:30.550Z",
+        "elapsed_s": 1.8130000000819564,
+        "ok": true,
+        "error_type": null,
+        "error": null
+      }
+    ],
+    "server_metrics": {
+      "model": "qwen2.5:3b",
+      "done_reason": "stop",
+      "total_duration": 1805962400,
+      "load_duration": 36615900,
+      "prompt_eval_count": 156,
+      "prompt_eval_duration": 145974000,
+      "eval_count": 69,
+      "eval_duration": 1612752000
+    }
+  },
+  "placement_after_request": [
+    {
+      "model": "qwen2.5:3b",
+      "digest": "357c53fb659c5076de1d65ccb0b397446227b71a42be9d1603d46168015c9e4b",
+      "size_bytes": 2085974179,
+      "size_vram_bytes": 2085974179,
+      "processor": "GPU",
+      "context_length": 2048
+    }
+  ],
+  "validation_error": null,
+  "parsed": {
+    "document_id": "doc-zephyr-0001",
+    "category": "meeting_notes",
+    "confidence": 1.0,
+    "rationale": "The document contains details of an agenda and action items for a meeting at Zephyr Botanical Co-op, clearly identifying it as meeting notes."
+  },
+  "observation_label_matches_construction": true,
+  "ended_utc": "2026-12-11T04:18:32.365Z",
+  "passed": true
+}

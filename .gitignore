@@ -1,0 +1,61 @@
+# --- Python / tooling ---
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+.pytest_cache/
+.ruff_cache/
+.coverage
+.coverage.*
+htmlcov/
+.mypy_cache/
+.ipynb_checkpoints/
+
+# --- Environments (env is defined by environment.yml; never commit env dirs) ---
+.venv/
+venv/
+env/
+.conda/
+
+# --- Secrets / local machine config ---
+.env
+.env.*
+*.key
+*.pem
+secrets/
+configs/**/*.local.yaml
+configs/**/*.local.yml
+
+# --- Model caches / weights (Ollama stores models outside the repo; never vendor them) ---
+*.gguf
+*.safetensors
+*.bin
+models/
+.ollama/
+
+# --- Generated data and artifacts (large; regenerate from configs; share via approved channel) ---
+data/raw/**
+data/processed/**
+data/synthetic/**
+!data/**/.gitkeep
+!data/**/README.md
+results/**
+!results/.gitkeep
+!results/README.md
+logs/**
+!logs/.gitkeep
+
+# --- OS / editor ---
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/
+*.tmp
+*.swp
+
+# --- Editor-extension runtimes (e.g. VS Code App Modernization agent hooks) ---
+.github/modernize/
+
+# Implementation histories and reports/** (including artifacts) are intentionally NOT ignored.
