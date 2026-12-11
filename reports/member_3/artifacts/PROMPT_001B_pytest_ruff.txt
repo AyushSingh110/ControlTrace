@@ -1,0 +1,8 @@
+2026-12-11T13:18:26Z
+=========================== short test summary info ===========================
+SKIPPED [3] tests\test_ollama_live.py: live Ollama tests disabled by CONTROLTRACE_SKIP_LIVE_OLLAMA=1
+223 passed, 3 skipped in 4.55s
+
+=== ruff check src tests scripts
+All checks passed!
+

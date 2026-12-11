@@ -16,6 +16,12 @@ All notable changes. Dates are UTC. Pre-sprint entries are also declared in PREE
 - `scripts/run_ablations.py`, `analysis/plot_evasion_timings.py`, `tests/test_evaluation_pipeline.py` (28 tests).
 - Fixture smoke artifacts in `reports/member_2/artifacts/fixture_smoke/` (FIXTURE_SMOKE_TEST_ONLY).
 
+## [0.1.0+m3] — 2026-12-11 — PROMPT 001B (Member 3) — CPU-only machine onboarding (pre-sprint)
+### Added
+- `configs/hardware/member_3.yaml` (observed profile, CPU-only policy) and Member 3 provenance artifacts under `reports/member_3/artifacts/`.
+### Verified
+- Fixture SHA-256 hashes reproduce PROMPT 002 byte-for-byte on a second Windows host. Offline suite: 223 passed / 3 skipped / 0 failed. `ruff` clean.
+
 ## [0.1.0] — 2026-12-11 — PROMPT 002 (Member 2) — schema 1.0.0, tracing, fixtures
 ### Added
 - `src/controltrace/schema.py`: 4-layer contracts (ground truth / telemetry / features / evaluation), `ScenarioSpec` and `PRIVILEGED_GROUND_TRUTH_FIELDS` firewall.

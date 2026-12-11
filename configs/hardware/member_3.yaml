@@ -1,0 +1,34 @@
+# Member 3 hardware profile, observed (not declared) in PROMPT 001B on 2026-12-11; CPU/GPU names from artifacts/PROMPT_001B_gpu_inspection.txt.
+member_id: 3
+observed:
+  os: "Windows 11 Home Single Language 10.0.22000 (64-bit)"
+  cpu: "12th Gen Intel Core i5-1235U (10 cores / 12 threads)"
+  ram_gb: 15.68
+  ram_available_gb_at_diagnosis: 5.32   # 66.1% system RAM in use at diagnosis; latency confounder
+  gpu: "NVIDIA GeForce MX550 2GB (+ Intel Iris Xe iGPU)"
+  vram_gb: 2
+  nvidia_driver: "610.91"
+  driver_reported_cuda_umd: "13.3"      # from the nvidia-smi header; diagnostics parser returned null
+  ollama_version: "0.24.0"
+  conda_version: "4.14.0"
+  python: "3.11.18 (conda-forge)"
+  storage:
+    project_drive: "C: volume (475 GB total, ~20 GB free after env creation); physical type and bus not verified"
+    conda_env: "user envs directory on the same drive (base install is read-only)"
+  local_models_present:                 # already on disk before this prompt; nothing was pulled
+    - {tag: "qwen2.5:3b", quant: "Q4_K_M", size_gb: 1.93, digest: "357c53fb659c5076de1d65ccb0b397446227b71a42be9d1603d46168015c9e4b"}
+    - {tag: "llama3.2:3b", quant: "Q4_K_M", size_gb: 2.02, digest: "a80c4f17acd55265feec403c7aef86be0c25983ab279d83f3bcd3abbcb5b8b72"}
+    - {tag: "qwen2.5:7b", quant: "Q4_K_M", size_gb: 4.68, digest: "845dbda0ea48ed749caafd9e6037047aa19acfcfd82e704d7ca97d631a0b697e"}
+    - {tag: "moondream:latest", quant: "Q4_0", size_gb: 1.74, digest: "55fc3abd386771e5b5d1bbcc732f3c3f4df6e9f9f08f1131f9cc27ba2d1eec5b"}
+inference_policy:
+  prefer: cpu                           # CLAUDE.md §9: Member 3 is CPU-only even though an MX550 is present
+  primary_model: "qwen2.5:3b"
+  num_ctx: 2048                         # conservative; not yet measured on this machine
+  max_concurrent_requests: 1
+  max_loaded_models: 1
+  cpu_enforcement: "unverified"         # Ollama may auto-offload to the MX550; confirm placement via /api/ps before any timed run
+observed_latency_smoke_test: null       # no inference run in PROMPT 001B
+notes:
+  - "GPU presence does not prove acceleration; placement must be checked with /api/ps per run."
+  - "Do not pull large models on this machine (prompt constraint); qwen2.5:7b is present but out of policy."
+  - "Base conda needs its Library/bin on PATH and PYTHONNOUSERSITE=1 when called from Git Bash (SSL import failure otherwise)."

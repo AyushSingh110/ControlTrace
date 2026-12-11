@@ -1,0 +1,21 @@
+name, memory.total [MiB], driver_version
+NVIDIA GeForce MX550, 2048 MiB, 610.91
+| NVIDIA-SMI 610.91                 KMD Version: 610.91        CUDA UMD Version: 13.3     |
+
+
+Name                      : 12th Gen Intel(R) Core(TM) i5-1235U
+NumberOfCores             : 10
+NumberOfLogicalProcessors : 12
+
+
+
+
+
+Name          : NVIDIA GeForce MX550
+DriverVersion : 32.0.16.1091
+
+Name          : Intel(R) Iris(R) Xe Graphics
+DriverVersion : 30.0.101.1660
+
+
+

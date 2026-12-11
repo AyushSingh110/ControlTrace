@@ -1,0 +1,9 @@
+2026-12-11T13:18:37Z
+a85a53e99d6f4a696bb908856a2ddd0e1f570a22baca1cf807582e67d6d2ba3d *data/synthetic/mock_apart_export.jsonl
+d8065c826f930f80da41e678b39e592de7b5a09be7278a31c2740832a05c119d *data/synthetic/mock_ground_truth.jsonl
+3a36742af21d5f5b6049e40947586ab8b58e5a776eaa348ac939eb37f4a2f4c9 *data/synthetic/mock_telemetry.jsonl
+c8f72cc536dc609a1c73296b2a41071677c1d93f296cbc50d881d8e2aa7f3177 *data/synthetic/README.md
+=== git show HEAD:data/synthetic/README.md | sha256sum
+c8f72cc536dc609a1c73296b2a41071677c1d93f296cbc50d881d8e2aa7f3177 *-
+=== git diff --stat data/synthetic/README.md
+warning: in the working copy of 'data/synthetic/README.md', LF will be replaced by CRLF the next time Git touches it

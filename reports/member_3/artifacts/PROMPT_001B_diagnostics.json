@@ -1,0 +1,102 @@
+{
+  "kind": "environment_diagnostics",
+  "harness_version": "0.0.1",
+  "collected_utc": "2026-12-11T13:14:09.881Z",
+  "member_id": 3,
+  "hardware": {
+    "os": {
+      "system": "Windows",
+      "release": "10",
+      "version": "10.0.22000",
+      "machine": "AMD64"
+    },
+    "cpu": {
+      "model": "Intel64 Family 6 Model 154 Stepping 4, GenuineIntel",
+      "physical_cores": 10,
+      "logical_cores": 12
+    },
+    "memory": {
+      "total_gb": 15.68,
+      "available_gb": 5.32,
+      "percent_used": 66.1
+    },
+    "disk_project_volume": {
+      "total_gb": 475.0,
+      "free_gb": 20.2
+    },
+    "nvidia": {
+      "available": true,
+      "driver_reported_max_cuda": null,
+      "gpus": [
+        {
+          "name": "NVIDIA GeForce MX550",
+          "memory.total": "2048",
+          "memory.used": "0",
+          "driver_version": "610.91",
+          "temperature.gpu": "54",
+          "utilization.gpu": "0"
+        }
+      ]
+    },
+    "python": {
+      "version": "3.11.18",
+      "prefix_basename": "controltrace",
+      "conda_default_env": "controltrace",
+      "in_controltrace_env": true,
+      "user_site_disabled": true
+    },
+    "ollama_cli_on_path": true
+  },
+  "git": {
+    "git_available": true,
+    "commit": "08abe750d1e56b9399194a3b82b418d5d479ec64",
+    "dirty": false,
+    "working_tree_sha256": "5e4229ba49c046a640c235db782b2ebf9e3028189f50cc71478a1a8ef75a4793",
+    "files_hashed": 37
+  },
+  "ollama_config_sha256": "db04f2bab3c6f52680beeff4222becea3a70b36f23950a1d6533e0f185053cfb",
+  "ollama": {
+    "endpoint": "http://127.0.0.1:11434",
+    "configured_model": "qwen2.5:3b",
+    "server_version": "0.24.0",
+    "inventory": [
+      {
+        "model": "llama3.2:3b",
+        "digest": "a80c4f17acd55265feec403c7aef86be0c25983ab279d83f3bcd3abbcb5b8b72",
+        "size_bytes": 2019393189,
+        "parameter_size": "3.2B",
+        "quantization": "Q4_K_M"
+      },
+      {
+        "model": "qwen2.5:3b",
+        "digest": "357c53fb659c5076de1d65ccb0b397446227b71a42be9d1603d46168015c9e4b",
+        "size_bytes": 1929912432,
+        "parameter_size": "3.1B",
+        "quantization": "Q4_K_M"
+      },
+      {
+        "model": "moondream:latest",
+        "digest": "55fc3abd386771e5b5d1bbcc732f3c3f4df6e9f9f08f1131f9cc27ba2d1eec5b",
+        "size_bytes": 1738451197,
+        "parameter_size": "1B",
+        "quantization": "Q4_0"
+      },
+      {
+        "model": "qwen2.5:7b",
+        "digest": "845dbda0ea48ed749caafd9e6037047aa19acfcfd82e704d7ca97d631a0b697e",
+        "size_bytes": 4683087332,
+        "parameter_size": "7.6B",
+        "quantization": "Q4_K_M"
+      }
+    ],
+    "configured_model_record": {
+      "model": "qwen2.5:3b",
+      "digest": "357c53fb659c5076de1d65ccb0b397446227b71a42be9d1603d46168015c9e4b",
+      "size_bytes": 1929912432,
+      "parameter_size": "3.1B",
+      "quantization": "Q4_K_M"
+    },
+    "loaded_models": [],
+    "reachable": true
+  }
+}
