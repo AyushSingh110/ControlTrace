@@ -1,0 +1,7 @@
+timestamp_utc: 2026-12-11T18:39:39Z
+command: CONTROLTRACE_SKIP_LIVE_OLLAMA=1 conda run -n controltrace python -m pytest -q -rs
+SKIPPED [3] tests\test_ollama_live.py: live Ollama tests disabled by CONTROLTRACE_SKIP_LIVE_OLLAMA=1
+539 passed, 3 skipped in 51.62s
+command: conda run -n controltrace ruff check src tests scripts analysis
+
+All checks passed!
