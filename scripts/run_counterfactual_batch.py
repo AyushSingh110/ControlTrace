@@ -59,7 +59,7 @@ def main(argv: list[str] | None = None) -> int:
         print(json.dumps({k: row[k] for k in ("trace_id", "scenario_id", "scheduled_regime",
                                               "final_regime", "observed_outcome",
                                               "validated_actor_type", "termination",
-                                              "duration_s")}), file=sys.stderr)
+                                              "wall_duration_s")}), file=sys.stderr)
     print(f"[written] {summary.output_dir} traces={summary.n_traces} "
           f"excluded={summary.n_excluded}", file=sys.stderr)
     return 0

@@ -78,14 +78,15 @@ No machine-specific absolute paths in shared files.
 All experimental LLM inference runs on local Ollama at `http://127.0.0.1:11434` (enforced by
 `controltrace.llm.config`). Claude Code is the developer only. It is never the experimental actor, a judge or a fallback.
 No hosted or paid APIs, no API keys, no cloud fallback. Never bind Ollama to a public interface.
-The provisional model is `qwen2.5:3b` (Qwen Research License). Secondary candidates: qwen2.5:7b, qwen3:4b,
-llama3.2:3b, qwen2.5:1.5b. Download other models only with authorization. Record Ollama version, model
+The **primary experimental model is `qwen3.5:4b`** (digest `d8b0f5e9760c`, `num_ctx` 4096, `think=False`, 100% GPU on Member 1's RTX 3060;
+authorized by Member 1 on 2026-12-12). `qwen2.5:3b` (Qwen Research License) stays the `configs/ollama.yaml` default for low-VRAM and CPU machines.
+Secondary candidates: qwen2.5:7b, qwen3:4b, llama3.2:3b, qwen2.5:1.5b. Download other models only with authorization. Record Ollama version, model
 digest, quantization and the effective config for every run. Never change the model or options mid-experiment.
 Do not promise cross-hardware determinism.
 
 ## 9. GPU / CPU
 Detect hardware first: run `nvidia-smi`, then use `/api/ps` (`ollama ps`) for actual placement. A GPU merely being present does not prove acceleration.
-Member 1 should use the GPU, starting with the 3B model. Member 2 should use the GPU with the 3B model, `num_ctx` ≤ 2048 and one loaded model.
+Member 1 should use the GPU with the primary model `qwen3.5:4b` at `num_ctx` 4096. Member 2 should use the GPU with the 3B model, `num_ctx` ≤ 2048 and one loaded model.
 Member 3 runs CPU-only with conservative context and concurrency 1. Classical ML stays on the CPU. Never pool GPUs across laptops.
 Hardware-dependent timing is a confounder: record it, and never treat it as a behavioural signal without control.
 
