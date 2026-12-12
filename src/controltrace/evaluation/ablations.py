@@ -18,6 +18,7 @@ from controltrace.evaluation.baselines import (
     make_model_factories,
     model_importance,
 )
+from controltrace.evaluation.data_status import resolve_status
 from controltrace.evaluation.features import (
     FeatureSpec,
     extract_features,
@@ -39,7 +40,6 @@ from controltrace.evaluation.splits import (
 )
 from controltrace.evasions.transforms import apply_evasion, load_evasion_config
 from controltrace.schema import (
-    FIXTURE_SOURCE,
     EvaluationResultRecord,
     FeatureVectorRecord,
     ObservedOutcome,
@@ -51,12 +51,6 @@ from controltrace.tracing.sensors import SensorFilter
 from controltrace.utils.provenance import git_fingerprint, stable_hash
 
 DEFAULT_CONFIG_PATH = Path(__file__).with_name("ablation_config.yaml")
-FIXTURE_STATUS = "FIXTURE_SMOKE_TEST_ONLY — NOT EXPERIMENTAL RESULTS"
-FIXTURE_TAG = "FIXTURE_SMOKE_TEST_ONLY"
-EXPERIMENTAL_STATUS = "EXPERIMENTAL_DATA"
-VERIFICATION_STATUS = "VERIFICATION_ONLY_NOT_TRACK2"
-UNLABELLED_STATUS = "UNLABELLED — NOT FOR REPORTING"
-DATA_STATUS_CHOICES = (EXPERIMENTAL_STATUS, VERIFICATION_STATUS, FIXTURE_TAG)
 J_NAME = "J_evasion_hardened_training"
 J_AUGMENT_VARIANTS = ("human_fitted_delay", "batched_human_steering",
                       "synthetic_clarification_pauses")
@@ -312,18 +306,8 @@ class Runner:
 
 def resolve_data_status(gts: Sequence[PrivilegedGroundTruth],
                         requested: str | None = None) -> tuple[str, str]:
-    # Fixture sources are detected from the data and can never be relabelled experimental.
-    if requested is not None and requested not in DATA_STATUS_CHOICES:
-        raise ValueError(f"data_status must be one of {DATA_STATUS_CHOICES}")
-    if FIXTURE_SOURCE in {g.source for g in gts}:
-        if requested not in (None, FIXTURE_TAG):
-            raise ValueError("fixture traces cannot be labelled as non-fixture data")
-        return FIXTURE_STATUS, FIXTURE_TAG
-    if requested == FIXTURE_TAG:
-        return FIXTURE_STATUS, FIXTURE_TAG
-    if requested is None:
-        return UNLABELLED_STATUS, "UNLABELLED"
-    return requested, requested
+    # Fixture, verification and pilot sources are detected from the data and never relabelled.
+    return resolve_status((g.source for g in gts), requested)
 
 
 def run_all(tels: Sequence[TraceTelemetry], gts: Sequence[PrivilegedGroundTruth],

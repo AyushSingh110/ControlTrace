@@ -13,6 +13,7 @@ import matplotlib.pyplot as plt  # noqa: E402
 import numpy as np  # noqa: E402
 from matplotlib.colors import LinearSegmentedColormap  # noqa: E402
 
+from controltrace.evaluation.data_status import status_banner  # noqa: E402
 from controltrace.tracing.io import load_canary  # noqa: E402
 from controltrace.utils.paths import project_root  # noqa: E402
 
@@ -31,10 +32,7 @@ DEFAULT_DIR = project_root() / "reports" / "member_2" / "artifacts" / "fixture_s
 
 
 def banner(data_status: str) -> str:
-    if data_status == EXPERIMENTAL:
-        return ""
-    note = "" if "NOT EXPERIMENTAL" in data_status else " — not experimental results"
-    return f"\n{data_status}{note}"
+    return status_banner(data_status)
 
 
 def _style(ax) -> None:

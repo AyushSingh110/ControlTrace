@@ -9,6 +9,7 @@ import pytest
 from sklearn.metrics import balanced_accuracy_score, f1_score, roc_auc_score
 
 from controltrace.evaluation import ablations as abl
+from controltrace.evaluation import data_status as ds
 from controltrace.evaluation.baselines import make_model_factories
 from controltrace.evaluation.features import (
     FAMILIES,
@@ -40,6 +41,7 @@ from controltrace.evasions.transforms import (
     load_evasion_config,
 )
 from controltrace.schema import (
+    FIXTURE_SOURCE,
     PRIVILEGED_GROUND_TRUTH_FIELDS,
     ControlRegime,
     EvaluationResultRecord,
@@ -47,7 +49,7 @@ from controltrace.schema import (
     PrivilegedGroundTruth,
     TraceTelemetry,
 )
-from controltrace.tracing.io import read_jsonl
+from controltrace.tracing.io import load_canary, read_jsonl
 from controltrace.tracing.sensors import SensorFilter
 from controltrace.utils.paths import project_root
 
@@ -361,7 +363,7 @@ def smoke_runs(tmp_path_factory, fixture_files):
 def test_ablation_outputs_are_valid_and_tagged(smoke_runs):
     out = smoke_runs[0]
     payload = json.loads((out / "results.json").read_text(encoding="utf-8"))
-    assert payload["data_status"] == abl.FIXTURE_STATUS
+    assert payload["data_status"] == ds.FIXTURE_STATUS
     names = {r["experiment_name"] for r in payload["records"]}
     expected = set(abl.KFOLD_ABLATIONS) | set(abl.CROSS_EVASION_ABLATIONS) | {
         "H_task_family_holdout", "I_cross_model_or_harness_holdout"} | {
@@ -377,7 +379,7 @@ def test_ablation_outputs_are_valid_and_tagged(smoke_runs):
             assert not set(fold["train_groups"]) & set(fold["test_groups"])
     for name in ("ablation_summary.csv", "misclassifications.csv"):
         rows = list(csv.DictReader(open(out / name, encoding="utf-8")))
-        assert rows and all(r["data_status"] == abl.FIXTURE_STATUS for r in rows)
+        assert rows and all(r["data_status"] == ds.FIXTURE_STATUS for r in rows)
     miss = list(csv.DictReader(open(out / "misclassifications.csv", encoding="utf-8")))
     assert set(abl.TAXONOMY) <= set(miss[0])
 
@@ -398,7 +400,7 @@ def test_committed_smoke_artifacts_if_present_are_tagged():
     if not path.exists():
         pytest.skip("fixture_smoke artifacts not generated yet")
     payload = json.loads(path.read_text(encoding="utf-8"))
-    assert payload["data_status"] == abl.FIXTURE_STATUS
+    assert payload["data_status"] == ds.FIXTURE_STATUS
 
 
 def test_no_feature_depends_on_a_transform_only_marker(pairs, spec):
@@ -511,7 +513,7 @@ def test_feature_importance_outputs(smoke_runs):
     rows = list(csv.DictReader(open(out / "feature_importance.csv", encoding="utf-8")))
     assert {r["ablation"] for r in rows} == set(abl.IMPORTANCE_ABLATIONS)
     assert {r["model"] for r in rows} == {"logreg", "random_forest"}
-    assert all(r["data_status"] == abl.FIXTURE_STATUS and r["canary"] == load_canary()
+    assert all(r["data_status"] == ds.FIXTURE_STATUS and r["canary"] == load_canary()
                for r in rows)
     assert {r["class"] for r in rows if r["model"] == "logreg"} >= {"mean", "1", "5", "6"}
     assert any(r["feature"].startswith("__family_total__") for r in rows)
@@ -523,12 +525,70 @@ def test_feature_importance_outputs(smoke_runs):
 
 def test_data_status_cannot_relabel_fixtures(pairs):
     gts = [g for _, g in pairs]
-    assert abl.resolve_data_status(gts)[0] == abl.FIXTURE_STATUS
+    assert abl.resolve_data_status(gts)[0] == ds.FIXTURE_STATUS
     with pytest.raises(ValueError):
-        abl.resolve_data_status(gts, abl.EXPERIMENTAL_STATUS)
+        abl.resolve_data_status(gts, ds.EXPERIMENTAL_STATUS)
     real = [g.model_copy(update={"source": "member1_ollama_run"}) for g in gts]
-    assert abl.resolve_data_status(real)[0] == abl.UNLABELLED_STATUS
-    assert abl.resolve_data_status(real, abl.EXPERIMENTAL_STATUS)[0] == abl.EXPERIMENTAL_STATUS
+    assert abl.resolve_data_status(real)[0] == ds.UNLABELLED_STATUS
+    # Untagged real data (e.g. pilot_v1's bare simulator source) can never be called experimental.
+    with pytest.raises(ValueError, match="experimental"):
+        abl.resolve_data_status(real, ds.EXPERIMENTAL_STATUS)
+    tagged = [g.model_copy(update={"source": EXPERIMENTAL_SOURCE}) for g in gts]
+    assert abl.resolve_data_status(tagged, ds.EXPERIMENTAL_STATUS)[0] == ds.EXPERIMENTAL_STATUS
+    mixed = [*tagged[:-1], real[-1]]
+    with pytest.raises(ValueError, match="experimental"):
+        abl.resolve_data_status(mixed, ds.EXPERIMENTAL_STATUS)
+    assert not ds.experimental_tagged(["x:not_experimental", FIXTURE_SOURCE, ""])
+
+
+@pytest.mark.parametrize("source,expected", [
+    ("controltrace_simulation_v0.2.0:pilot_v1", ds.PILOT_STATUS),
+    ("controltrace_simulation_v0.2.0:verification_run", ds.VERIFICATION_STATUS),
+    ("member1_PILOT_rerun", ds.PILOT_STATUS),
+])
+def test_pilot_and_verification_sources_are_auto_tagged_and_unspoofable(pairs, source, expected):
+    gts = [g.model_copy(update={"source": source}) for _, g in pairs]
+    assert abl.resolve_data_status(gts) == (expected, expected)
+    assert abl.resolve_data_status(gts, expected) == (expected, expected)
+    for spoof in (ds.EXPERIMENTAL_STATUS, ds.FIXTURE_TAG):
+        with pytest.raises(ValueError, match="cannot be labelled"):
+            abl.resolve_data_status(gts, spoof)
+    # One tagged trace taints a merged batch; fixture outranks verification outranks pilot.
+    mixed = [*gts[:-1], gts[-1].model_copy(update={"source": "controltrace_simulation_v0.2.0"})]
+    assert abl.resolve_data_status(mixed)[0] == expected
+    assert ds.detected_tag(["a:pilot_v1", "b:verification_run"]) == ds.VERIFICATION_STATUS
+    assert ds.detected_tag(["a:pilot_v1", FIXTURE_SOURCE]) == ds.FIXTURE_TAG
+
+
+def test_legacy_verification_status_and_explicit_pilot_on_untagged_source(pairs):
+    gts = [g.model_copy(update={"source": "controltrace_simulation_v0.2.0"}) for _, g in pairs]
+    assert abl.resolve_data_status(gts, ds.PILOT_STATUS) == (ds.PILOT_STATUS, ds.PILOT_STATUS)
+    tagged = [g.model_copy(update={"source": "x:verification_run"}) for g in gts]
+    assert abl.resolve_data_status(tagged, ds.LEGACY_VERIFICATION_STATUS)[0] == (
+        ds.VERIFICATION_STATUS)
+    assert ds.status_banner(ds.PILOT_STATUS) == "\nPILOT_DATA — NOT EXPERIMENTAL CLAIMS"
+    assert ds.status_banner(ds.EXPERIMENTAL_STATUS) == ""
+    assert "PILOT_DATA" in run_ablations.build_parser().parse_args(
+        ["--data-status", "PILOT_DATA"]).data_status
+
+
+def test_adaption_status_detects_pilot_and_verification(pairs):
+    from controltrace.evaluation.adaption_classifier import (
+        AdaptionAttributionClassifier,
+        PaidCallRefused,
+        effective_status,
+    )
+    tels = [t for t, _ in pairs[:4]]
+    record = lambda r: {"model_ref": "m"}  # noqa: E731
+    for tag, expected in (("pilot_v1", ds.PILOT_STATUS),
+                          ("verification_run", ds.VERIFICATION_STATUS)):
+        tagged = [t.model_copy(update={"source": f"controltrace_simulation_v0.2.0:{tag}"})
+                  for t in tels]
+        assert effective_status(tagged, "EXPERIMENTAL_DATA") == expected
+        clf = AdaptionAttributionClassifier(["1", "5"], "EXPERIMENTAL_DATA", transport=record,
+                                            allow_fixture_api=True)
+        with pytest.raises(PaidCallRefused):
+            clf.fit(tagged, ["1"] * 4)
 
 
 def test_cli_blocks_enable_adaption(capsys):
@@ -567,9 +627,9 @@ def test_adaption_export_is_group_disjoint_and_tagged(pairs, tmp_path):
     labelled = [(t, g, class_label(g)) for t, g in pairs if class_label(g) is not None]
     manifest = export_adaption_splits([t for t, _, _ in labelled], [y for _, _, y in labelled],
                                       [g.counterfactual_group_id for _, g, _ in labelled],
-                                      tmp_path, abl.FIXTURE_STATUS)
+                                      tmp_path, ds.FIXTURE_STATUS)
     assert not set(manifest["train_groups"]) & set(manifest["test_groups"])
-    assert manifest["canary"] == load_canary() and manifest["data_status"] == abl.FIXTURE_STATUS
+    assert manifest["canary"] == load_canary() and manifest["data_status"] == ds.FIXTURE_STATUS
     hidden = {g.counterfactual_group_id for _, g, _ in labelled} | {
         t.trace_id for t, _, _ in labelled}
     for name in ("train", "test"):
@@ -578,20 +638,23 @@ def test_adaption_export_is_group_disjoint_and_tagged(pairs, tmp_path):
         for line in text.splitlines():
             rec = json.loads(line)
             assert set(rec) == {"input", "label", "metadata"}
-            assert rec["metadata"] == {"data_status": abl.FIXTURE_STATUS,
+            assert rec["metadata"] == {"data_status": ds.FIXTURE_STATUS,
                                        "canary": load_canary()}
     relabelled = export_adaption_splits([t for t, _, _ in labelled], [y for _, _, y in labelled],
                                         [g.counterfactual_group_id for _, g, _ in labelled],
-                                        tmp_path / "relabel", abl.EXPERIMENTAL_STATUS)
-    assert relabelled["data_status"] == abl.FIXTURE_STATUS
+                                        tmp_path / "relabel", ds.EXPERIMENTAL_STATUS)
+    assert relabelled["data_status"] == ds.FIXTURE_STATUS
     with pytest.raises(ValueError):
         export_adaption_splits([t for t, _, _ in labelled], [y for _, _, y in labelled],
                                [g.counterfactual_group_id for _, g, _ in labelled],
                                tmp_path / "bad", "made_up_status")
 
 
+EXPERIMENTAL_SOURCE = "controltrace_simulation_v0.2.0:experimental_v1"
+
+
 def _non_fixture(tels):
-    return [t.model_copy(update={"source": "member1_ollama_run"}) for t in tels]
+    return [t.model_copy(update={"source": EXPERIMENTAL_SOURCE}) for t in tels]
 
 
 def test_adaption_refuses_paid_calls_and_unverified_endpoint(pairs):
@@ -603,7 +666,7 @@ def test_adaption_refuses_paid_calls_and_unverified_endpoint(pairs):
     tels, labels = [t for t, _ in pairs[:4]], ["1"] * 4
     calls = []
     record = lambda r: calls.append(r) or {"model_ref": "m"}  # noqa: E731
-    clf = AdaptionAttributionClassifier(["1", "5"], abl.FIXTURE_STATUS, transport=record)
+    clf = AdaptionAttributionClassifier(["1", "5"], ds.FIXTURE_STATUS, transport=record)
     with pytest.raises(PaidCallRefused):
         clf.fit(tels, labels)
     # Fixture traces passed as EXPERIMENTAL_DATA are still detected and refused, for fit and infer.
@@ -691,14 +754,14 @@ def test_analysis_scripts_run_end_to_end(smoke_runs, fixture_files, tmp_path):
     for table in ("ablation_comparison_table", "confusion_matrices_table",
                   "low_fpr_summary_table", "earliest_detection_table"):
         rows = list(csv.DictReader(open(tmp_path / f"{table}.csv", encoding="utf-8")))
-        assert rows and all(r["data_status"] == abl.FIXTURE_STATUS for r in rows)
+        assert rows and all(r["data_status"] == ds.FIXTURE_STATUS for r in rows)
     md = (tmp_path / "paper_tables.md").read_text(encoding="utf-8")
     tex = (tmp_path / "paper_tables.tex").read_text(encoding="utf-8")
-    assert abl.FIXTURE_TAG in md and "FIXTURE\\_SMOKE\\_TEST\\_ONLY" in tex
+    assert ds.FIXTURE_TAG in md and "FIXTURE\\_SMOKE\\_TEST\\_ONLY" in tex
     assert "— (unresolvable)" in md and "Recall at a target FPR is unresolvable" in md
     assert "canary GUID" in md and "canary GUID" in tex
     payload = json.loads(payload_path.read_text(encoding="utf-8"))
-    assert payload["data_status"] == abl.FIXTURE_STATUS and payload["canary"]
+    assert payload["data_status"] == ds.FIXTURE_STATUS and payload["canary"]
     assert not PAYLOAD_EXCLUDED_KEYS & set(payload)
     text = payload_path.read_text(encoding="utf-8")
     assert "trace_id" not in text and "cg-" not in text and "fx-" not in text
@@ -762,3 +825,26 @@ def test_bootstrap_drops_ci_when_point_estimate_undefined():
     assert "ew_benign_only_auroc" in ci
     warns = sample_warnings(groups, list(y), ["1"], 30)
     assert "benign_only_fpr_unresolvable_at_5pct:19_benign_negatives" in warns
+
+
+def test_pilot_diagnostics_runs_offline_and_keeps_fixture_status(fixture_files, tmp_path):
+    spec = importlib.util.spec_from_file_location("pilot_diagnostics",
+                                                  ROOT / "analysis" / "pilot_diagnostics.py")
+    assert spec is not None and spec.loader is not None
+    diag = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(diag)
+    batch = tmp_path / "batch"
+    batch.mkdir()
+    for src, dst in ((gen.TELEMETRY_FILE, "telemetry.jsonl"),
+                     (gen.GROUND_TRUTH_FILE, "ground_truth.jsonl")):
+        (batch / dst).write_bytes((fixture_files / src).read_bytes())
+    out = tmp_path / "diag.csv"
+    assert diag.main(["--batch-dir", str(batch), "--output", str(out)]) == 0
+    with open(out, encoding="utf-8") as fh:
+        rows = list(csv.DictReader(fh))
+    assert {r["section"] for r in rows} == {"class_profile", "evasion_timing", "duplicates"}
+    assert all(r["data_status"] == ds.FIXTURE_STATUS and r["canary"] == load_canary()
+               for r in rows)
+    with pytest.raises(ValueError):
+        diag.main(["--batch-dir", str(batch), "--data-status", "EXPERIMENTAL_DATA",
+                   "--output", str(tmp_path / "x.csv")])

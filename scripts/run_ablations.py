@@ -5,7 +5,8 @@ import json
 import sys
 from pathlib import Path
 
-from controltrace.evaluation.ablations import DATA_STATUS_CHOICES, run_all
+from controltrace.evaluation.ablations import run_all
+from controltrace.evaluation.data_status import DATA_STATUS_CHOICES
 from controltrace.schema import PrivilegedGroundTruth, TraceTelemetry
 from controltrace.tracing.io import read_jsonl, sha256_file
 from controltrace.utils.paths import project_root
@@ -41,7 +42,7 @@ def load(pairs: list[tuple[Path, Path]]):
     return tels, gts, stable_hash(files)
 
 
-def main(argv: list[str] | None = None) -> int:
+def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(description="Run attribution ablations A-J with grouped splits.")
     p.add_argument("--telemetry", type=Path, nargs="+")
     p.add_argument("--ground-truth", type=Path, nargs="+")
@@ -56,7 +57,11 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--enable-adaption", action="store_true")
     p.add_argument("--allow-fixture-api", action="store_true",
                    help="inert while live API use is blocked; reserved for an approved live mode")
-    args = p.parse_args(argv)
+    return p
+
+
+def main(argv: list[str] | None = None) -> int:
+    args = build_parser().parse_args(argv)
     if args.enable_adaption:
         print(API_BLOCKED, file=sys.stderr)
         return 2
