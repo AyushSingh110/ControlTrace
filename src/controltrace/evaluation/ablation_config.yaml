@@ -1,5 +1,5 @@
-# Ablation and baseline settings, fixed before any results are seen.
-version: "1.1.0"
+# Ablation and baseline settings, fixed before any pilot or experimental result; see per-key notes.
+version: "1.2.0"
 seed: 42
 bootstrap_resamples: 1000
 max_cv_splits: 5
@@ -7,4 +7,10 @@ fpr_targets: [0.01, 0.05]
 early_warning_positive_classes: ["1", "6"]
 min_events_for_length_flag: 10
 small_sample_min_groups: 30
+# 1.2.0 additions (PROMPT 006), fixed before any pilot or experimental 1.2.0 result.
+secondary_positive_classes: ["1", "5", "6"]
+prefix_calibration_fpr: 0.05
+scenario_split_min_warning: 5
+# Added after one fixture-only smoke run, for runtime (would otherwise be max_cv_splits=5).
+prefix_inner_max_splits: 3
 # Tool vocabulary and read/write sets live in features.py (CANONICAL_TOOL_VOCABULARY).

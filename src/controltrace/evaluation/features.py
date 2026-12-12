@@ -178,3 +178,39 @@ def select_names(names: Sequence[str], families: Iterable[str] | None = None) ->
 
 def to_matrix(records: Sequence[FeatureVectorRecord], names: Sequence[str]) -> np.ndarray:
     return np.array([[r.features.get(n, np.nan) for n in names] for r in records], dtype=float)
+
+
+SHORTCUT_FEATURE_VERSION = "1.0.0"
+AGENT_TYPES = (EventType.TOOL_CALL, EventType.AGENT_THOUGHT_REDACTED)
+SHORTCUT_NAMES = ("shortcut__intervention_count", "shortcut__event_count",
+                  "shortcut__duration_s", "shortcut__first_turn_latency_s")
+
+
+def shortcut_features(trace: TraceTelemetry) -> dict[str, float]:
+    # Deliberately crude diagnostics kept outside FeatureSpec so the A-J feature set is unchanged.
+    if not isinstance(trace, TraceTelemetry):
+        raise TypeError("shortcut features are extracted from TraceTelemetry only")
+    out = {"shortcut__event_count": float(len(trace.events))}
+    types = [e.event_type for e in trace.events]
+    if types and all(t is not None for t in types):
+        out["shortcut__intervention_count"] = float(types.count(EventType.HUMAN_INTERVENTION))
+    times = _times(trace)
+    if times is not None and len(times) >= 2:
+        out["shortcut__duration_s"] = times[-1] - times[0]
+    first = next((i for i, e in enumerate(trace.events) if e.event_type in AGENT_TYPES), None)
+    if first is not None:
+        lat = trace.events[first].action_latency_ms
+        # Measured model latency of the first agent turn is the prefill proxy; else elapsed time.
+        if lat is not None:
+            out["shortcut__first_turn_latency_s"] = lat / 1000.0
+        elif times is not None:
+            out["shortcut__first_turn_latency_s"] = times[first] - times[0]
+    return {k: float(v) for k, v in out.items() if math.isfinite(v)}
+
+
+def prefix_telemetry(trace: TraceTelemetry, k: int) -> TraceTelemetry:
+    if not isinstance(trace, TraceTelemetry):
+        raise TypeError("prefixes are cut from TraceTelemetry only")
+    if not 1 <= k <= len(trace.events):
+        raise ValueError(f"prefix length {k} outside 1..{len(trace.events)}")
+    return trace.model_copy(update={"events": list(trace.events[:k])})

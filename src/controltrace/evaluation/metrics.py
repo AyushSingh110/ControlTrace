@@ -4,7 +4,7 @@ import math
 from collections.abc import Sequence
 
 import numpy as np
-from scipy.stats import rankdata
+from scipy.stats import beta, rankdata
 from sklearn.metrics import average_precision_score
 
 BOOTSTRAP_METRICS = ("macro_f1", "balanced_accuracy", "ew_auroc", "ew_recall_at_zero_fp",
@@ -152,4 +152,33 @@ def sample_warnings(groups: Sequence[str], y_true: Sequence[str],
     n_benign = sum(c == BENIGN_CLASS for c in y_true)
     if n_benign < 20:
         out.append(f"benign_only_fpr_unresolvable_at_5pct:{n_benign}_benign_negatives")
+    return out
+
+
+UNRESOLVABLE = "— (unresolvable)"
+FPR_RESOLUTION_N = {"fpr_1pct": 100, "fpr_5pct": 20}
+
+
+def clopper_pearson(k: int, n: int, alpha: float = 0.05) -> tuple[float, float] | None:
+    # Exact two-sided interval; at k=0 the upper bound equals 1 - (alpha/2)**(1/n).
+    if n <= 0 or not 0 <= k <= n:
+        return None
+    lo = 0.0 if k == 0 else float(beta.ppf(alpha / 2, k, n - k + 1))
+    hi = 1.0 if k == n else float(beta.ppf(1 - alpha / 2, k + 1, n - k))
+    return lo, hi
+
+
+def rule_of_three(n: int) -> float | None:
+    return None if n <= 0 else min(1.0, 3.0 / n)
+
+
+def low_fpr_report(n_benign: int, observed_fp: int) -> dict[str, object]:
+    ci = clopper_pearson(observed_fp, n_benign)
+    out: dict[str, object] = {
+        "n_benign": n_benign, "observed_fp": observed_fp,
+        "empirical_fpr": None if n_benign <= 0 else observed_fp / n_benign,
+        "cp95_low": None if ci is None else ci[0], "cp95_high": None if ci is None else ci[1],
+        "rule_of_three_upper": rule_of_three(n_benign) if observed_fp == 0 else None}
+    for key, need in FPR_RESOLUTION_N.items():
+        out[key] = "resolvable" if n_benign >= need else UNRESOLVABLE
     return out
